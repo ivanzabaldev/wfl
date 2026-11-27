@@ -1,0 +1,5 @@
+#!/bin/sh
+# Installed by `npm install` (scripts/install-hooks.mjs sets core.hooksPath=.githooks).
+set -e
+node scripts/check-english.mjs --staged
+npx --no-install eslint --no-warn-ignored $(git diff --cached --name-only --diff-filter=ACMR -- '*.ts' '*.js' '*.mjs') </dev/null

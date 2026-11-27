@@ -1,0 +1,12 @@
+node_modules/
+coverage/
+playwright-report/
+test-results/
+.DS_Store
+.env
+.env.*
+!.env.example
+
+# Build output. Release commits made by CI add it with `git add -f dist`
+# (see docs/PROGRESS.md, "Deviations from the spec").
+dist/

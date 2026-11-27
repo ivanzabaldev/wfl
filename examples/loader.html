@@ -16,7 +16,7 @@
       dev = localStorage.getItem('wflDev');
     } catch (e) {}
     var s = document.createElement('script');
-    s.src = dev || 'https://cdn.jsdelivr.net/gh/ivanzabaldev/filters@' + v + '/dist/wfl.min.js';
+    s.src = dev || 'https://cdn.jsdelivr.net/gh/ivanzabaldev/wfl@' + v + '/dist/wfl.min.js';
     s.defer = true;
     document.head.appendChild(s);
   })();

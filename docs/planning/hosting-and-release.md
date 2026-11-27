@@ -6,8 +6,9 @@ How the built library reaches the Webflow site, how to test unreleased builds, a
 
 Default: **public GitHub repo + jsDelivr.**
 
-- URL format: `https://cdn.jsdelivr.net/gh/ivanzabaldev/filters@<version>/dist/wfl.min.js`
-- jsDelivr serves repository files as they are at the tag, so **`dist/` must be committed in every release tag**. Do not add `dist/` to `.gitignore`; instead, only commit `dist/` in release commits made by CI.
+- URL format: `https://cdn.jsdelivr.net/gh/ivanzabaldev/wfl@<version>/dist/wfl.min.js`
+- jsDelivr serves repository files as they are at the tag, so **`dist/` must exist in the commit each release tag points to**.
+- Approved approach: `dist/` stays in `.gitignore` on `main`; the release workflow force-adds `dist/` (`git add -f dist`) in a release commit that only the tag points to (it does not land on `main`).
 - The repo must be public for jsDelivr. The code is visible in the browser anyway, so nothing secret may ever be in the repo (no API tokens, no `.env` with real values).
 
 Alternative (only if the repo must stay private): deploy `dist/wfl.min.js` as a static file of a Webflow Cloud app on the site's own domain (e.g. `/app/wfl.min.js`). Keep the build output identical so only the URL changes.
@@ -23,7 +24,7 @@ Do **not** paste the library inline into Webflow custom code: length limits, no 
     var dev = null;
     try { dev = localStorage.getItem('wflDev'); } catch (e) {}
     var s = document.createElement('script');
-    s.src = dev || 'https://cdn.jsdelivr.net/gh/ivanzabaldev/filters@' + v + '/dist/wfl.min.js';
+    s.src = dev || 'https://cdn.jsdelivr.net/gh/ivanzabaldev/wfl@' + v + '/dist/wfl.min.js';
     s.defer = true;
     document.head.appendChild(s);
   })();
@@ -46,7 +47,8 @@ Do **not** paste the library inline into Webflow custom code: length limits, no 
 1. PR → CI: lint, typecheck, unit tests, build, bundle-size check, English-only check (see `CLAUDE.md`).
 2. Merge to `main`.
 3. Create tag `vX.Y.Z` (manual or via a release workflow).
-4. Release workflow: build → commit `dist/` → move the tag to that commit → create a GitHub Release with notes from `CHANGELOG.md`.
+4. Release workflow: build → force-add `dist/` in a release commit (not on `main`) → point the tag at that commit → create a GitHub Release with notes from `CHANGELOG.md`.
+   After the first release, verify that `https://cdn.jsdelivr.net/gh/ivanzabaldev/wfl@<version>/dist/wfl.min.js` returns the file.
 5. Optionally call the jsDelivr purge API for the new version path.
 6. In Webflow: change `v` in the loader snippet → publish.
 

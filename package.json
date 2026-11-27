@@ -7,8 +7,12 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ivanzabaldev/filters.git"
+    "url": "git+https://github.com/ivanzabaldev/wfl.git"
   },
+  "bugs": {
+    "url": "https://github.com/ivanzabaldev/wfl/issues"
+  },
+  "homepage": "https://github.com/ivanzabaldev/wfl#readme",
   "main": "./dist/wfl.js",
   "module": "./dist/wfl.esm.js",
   "exports": {

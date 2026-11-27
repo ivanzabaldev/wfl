@@ -4,8 +4,8 @@ A small, stable, front-end-only library that replaces Finsweet Attributes (List 
 
 ## Repository
 
-- GitHub: `https://github.com/ivanzabaldev/filters` (default branch `main`).
-- The repository was created empty; scaffold it according to `docs/planning/library-spec.md`.
+- GitHub: `https://github.com/ivanzabaldev/wfl` (default branch `main`). The repo was renamed from `filters` to `wfl`; the local folder may still be called `filters`.
+- Use the new name `wfl` in every URL (jsDelivr, `package.json`, README, examples).
 
 ## LANGUAGE RULE — ENGLISH ONLY (mandatory)
 

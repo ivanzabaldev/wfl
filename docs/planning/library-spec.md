@@ -85,7 +85,7 @@ Source of truth for what to build. Written on the planning side; see `CLAUDE.md`
 
 ```html
 <div wfl-item
-     data-id="{{Item ID or slug}}"
+     data-id="{{slug}}"
      data-slug="{{slug}}"
      data-name="{{name}}"
      data-category="{{category slug}}"
@@ -96,6 +96,7 @@ Source of truth for what to build. Written on the planning side; see `CLAUDE.md`
      data-image="{{main image url}}"></div>
 ```
 
+- **Item key (approved):** bind `data-id` to the item **slug** everywhere (feed items and the real page's Collection Items). Slugs are stable and always bindable in Webflow custom attributes.
 - Field names are free-form: every `data-*` attribute becomes a property on the item (`data-price` → `item.price`).
 - Optional type hints on the list wrapper: `wfl-types="price:number,date:date,tags:list"`.
 
@@ -173,6 +174,8 @@ All filter controls live inside `wfl-filters="<instance>"` (a form or div; preve
 | `wfl-hide-empty` | option wrapper | Hide (or `wfl-disable-empty` to disable) options with 0 results |
 | `wfl-active-tags` + child `wfl-tag-template` | wrapper | Chips of active filters; clicking removes one |
 | `wfl-sort-control` | select or buttons with `wfl-sort-value="price:asc"` | User sorting |
+
+**Filter value precedence (approved):** `wfl-value` → the control's `value` (unless it is the browser default `"on"`) → the label text.
 
 **Webflow checkbox quirk:** custom checkboxes wrap the real `input` and toggle `.w--redirected-checked` on a sibling div. Bind to the `input`, and keep the visual class in sync when state is set programmatically (URL restore, clear).
 

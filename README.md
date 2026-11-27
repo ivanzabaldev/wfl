@@ -12,7 +12,7 @@ Paste [`examples/loader.html`](examples/loader.html) into Site settings → Cust
 It loads a pinned version from jsDelivr:
 
 ```
-https://cdn.jsdelivr.net/gh/ivanzabaldev/filters@<version>/dist/wfl.min.js
+https://cdn.jsdelivr.net/gh/ivanzabaldev/wfl@<version>/dist/wfl.min.js
 ```
 
 Designer docs (coming in milestone 9): `docs/attributes.md`, `docs/setup-guide.md`,

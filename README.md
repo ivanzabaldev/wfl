@@ -4,7 +4,7 @@ A small, front-end-only library that loads, filters, sorts and paginates Webflow
 Lists, configured entirely with `wfl-*` HTML attributes. It replaces Finsweet Attributes
 (List Load / Filter / Sort).
 
-> Status: feature-complete, but not released or tested on a real Webflow site yet. See [`docs/PROGRESS.md`](docs/PROGRESS.md).
+> Status: 0.x test versions, not for production sites yet. See [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## Install on Webflow
 

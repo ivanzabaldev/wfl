@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Table, no feed, numbered pages</title>
+    <style>
+      .spacer {
+        height: 1500px;
+      }
+      .off {
+        opacity: 0.4;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Divs as single-choice pills. -->
+    <div wfl-filter="team" wfl-single>
+      <div wfl-value="*">All</div>
+      <div wfl-value="Design">Design</div>
+      <div wfl-value="Engineering">Engineering <small wfl-facet-count></small></div>
+    </div>
+    <div class="spacer"></div>
+    <table>
+      <thead>
+        <tr>
+          <th wfl-sort-value="name">Name</th>
+          <th wfl-sort-value="age">Age</th>
+        </tr>
+      </thead>
+      <!-- No Webflow classes and no data-id: every row is a card. -->
+      <tbody wfl-list="people" wfl-mode="pages" wfl-page-size="2">
+        <tr data-age="9">
+          <td wfl-field="name">Zoe</td>
+          <td wfl-field="team">Design</td>
+        </tr>
+        <tr data-age="30">
+          <td wfl-field="name">Adam</td>
+          <td wfl-field="team">Engineering</td>
+        </tr>
+        <tr data-age="100">
+          <td wfl-field="name">Émile</td>
+          <td wfl-field="team">Design</td>
+        </tr>
+        <tr data-age="41">
+          <td wfl-field="name">Mia</td>
+          <td wfl-field="team">Engineering</td>
+        </tr>
+        <tr data-age="35">
+          <td wfl-field="name">Bob</td>
+          <td wfl-field="team">Engineering</td>
+        </tr>
+      </tbody>
+    </table>
+    <nav wfl-pagination wfl-disabled-class="off">
+      <button wfl-page-prev>Prev</button>
+      <span wfl-page-numbers><a href="#" class="num">1</a></span>
+      <button wfl-page-next>Next</button>
+    </nav>
+    <div class="spacer"></div>
+    <script src="/dist/wfl.min.js" defer></script>
+  </body>
+</html>

@@ -4,9 +4,21 @@ export interface Item {
   [field: string]: unknown;
 }
 
+/**
+ * Untyped item as read from a source: raw strings, or arrays for multi-reference values.
+ * This is what the cache stores; each list then applies its own `wfl-key` and `wfl-types`
+ * (`toItems()` in `parse.ts`), so lists with different settings can share one feed.
+ */
+export type RawItem = Record<string, unknown>;
+
 /** Anything that can produce the full item list (feed pages today, a JSON endpoint later). */
 export interface DataSource {
-  load(signal?: AbortSignal): Promise<Item[]>;
+  load(signal?: AbortSignal): Promise<RawItem[]>;
+}
+
+/** `main-image` -> `mainImage` (same rule as `HTMLElement.dataset`), so both spellings work. */
+export function camelCase(name: string): string {
+  return name.trim().replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 }
 
 /**
@@ -29,7 +41,7 @@ export function parseTypeHints(attr: string | null | undefined): TypeHints {
   if (!attr) return hints;
   for (const pair of attr.split(',')) {
     const [rawField, rawType] = pair.split(':');
-    const field = rawField?.trim();
+    const field = camelCase(rawField ?? '');
     const type = rawType?.trim().toLowerCase() as FieldType | undefined;
     if (field && type && FIELD_TYPES.includes(type)) hints[field] = type;
   }

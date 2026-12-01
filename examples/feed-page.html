@@ -1,0 +1,35 @@
+<!--
+  Feed page, e.g. /feeds/products. This is what Webflow publishes; build it in the Designer as
+  described in docs/setup-guide.md. The values come from CMS fields.
+-->
+<div class="w-dyn-list">
+  <div role="list" class="w-dyn-items">
+    <div role="listitem" class="w-dyn-item">
+      <div
+        wfl-item="true"
+        data-id="red-shoe"
+        data-name="Red Shoe"
+        data-category="shoes"
+        data-price="49.9"
+        data-date="2026-01-15"
+        data-new="true"
+        data-url="/products/red-shoe"
+        data-image="https://example.com/red-shoe.jpg"
+      >
+        <!-- Multi-reference field: a nested Collection List. -->
+        <div class="w-dyn-list">
+          <div role="list" class="w-dyn-items">
+            <div role="listitem" class="w-dyn-item">
+              <div wfl-ref="tags" data-value="sale"></div>
+              <div wfl-ref="tag-names">On sale</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div role="navigation" aria-label="List" class="w-pagination-wrapper">
+    <a href="?a1b2c3_page=2" class="w-pagination-next">Next</a>
+    <div class="w-page-count">1 / 3</div>
+  </div>
+</div>

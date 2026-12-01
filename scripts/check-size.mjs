@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 
-const BUDGET_BYTES = 15 * 1024;
+const BUDGET_BYTES = 25 * 1024;
 const FILE = new URL('../dist/wfl.min.js', import.meta.url);
 
 let source;

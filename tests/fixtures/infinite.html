@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Two lists: horizontal strip and infinite column</title>
+    <style>
+      .strip {
+        display: flex;
+        overflow-x: auto;
+      }
+      .tile,
+      .promo {
+        flex: 0 0 200px;
+        height: 100px;
+        background-size: cover;
+      }
+      .row {
+        height: 500px;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- A template outside the list, a static tile inside it, backgrounds and CSS variables. -->
+    <section wfl-list="strip" wfl-feed="/feeds/products" wfl-sort="name:desc">
+      <div class="strip" wfl-items>
+        <div class="promo" wfl-static>Promo</div>
+      </div>
+    </section>
+    <template wfl-template="strip">
+      <a
+        class="tile"
+        wfl-field-href="url"
+        wfl-field-bg="/images/{name}.jpg"
+        wfl-field-style="--price:price"
+        wfl-field-class="category"
+        ><span wfl-field="{name} ({category})"></span
+      ></a>
+    </template>
+
+    <p wfl-for="column"><span wfl-count="shown"></span>/<span wfl-count="total"></span></p>
+    <section
+      wfl-list="column"
+      wfl-feed="/feeds/products"
+      wfl-mode="infinite"
+      wfl-page-size="1"
+      wfl-infinite-margin="0"
+    >
+      <div class="w-dyn-items">
+        <div class="w-dyn-item row" data-id="red-shoe"><h2 wfl-field="name">Red Shoe</h2></div>
+      </div>
+    </section>
+    <script src="/dist/wfl.min.js" defer></script>
+  </body>
+</html>

@@ -2,22 +2,41 @@
  * Item cache keyed by feed URL and site publish date (library-spec §3.3).
  *
  * Key: `wfl:v1:<feedUrl>:<publishDate>` (or `wfl:v1:<feedUrl>:ttl` when the publish date is unknown).
+ * An entry is fresh only when its key matches AND it is younger than `maxAge`: single CMS items can
+ * be published without changing the page's publish date, so the age limit bounds staleness.
  * Payloads under 2 MB go to localStorage, larger ones to IndexedDB. Every storage call is guarded:
  * a failing store (Safari private mode, quota, disabled storage) behaves like an empty cache.
  */
-import type { DataSource, Item } from './source';
+import type { DataSource, RawItem } from './source';
 
 export const CACHE_VERSION = 'v1';
 const TTL_SUFFIX = 'ttl';
 
+/** Default `maxAge`: 10 minutes. */
+export const DEFAULT_MAX_AGE = 10 * 60 * 1000;
+
+/**
+ * Parses `wfl-cache-max-age="<minutes>"` into milliseconds. `0` means "always revalidate".
+ * Missing, empty, negative or non-numeric values give the default.
+ */
+export function parseMaxAge(attr: string | null | undefined): number {
+  const value = attr?.trim();
+  if (!value) return DEFAULT_MAX_AGE;
+  const minutes = Number(value);
+  return Number.isFinite(minutes) && minutes >= 0 ? minutes * 60 * 1000 : DEFAULT_MAX_AGE;
+}
+
 export interface CacheEntry {
-  items: Item[];
+  items: RawItem[];
   savedAt: number;
 }
 
 export interface CacheHit {
   entry: CacheEntry;
-  /** `true`: current publish date (or TTL not expired). `false`: stale, revalidate in background. */
+  /**
+   * `true`: same publish date and younger than `maxAge`.
+   * `false`: too old or from another publish date; use it, but revalidate in the background.
+   */
   fresh: boolean;
 }
 
@@ -31,7 +50,7 @@ export interface KeyValueStore {
 
 export interface FeedCache {
   read(feedUrl: string, publishDate: string | null): Promise<CacheHit | null>;
-  write(feedUrl: string, publishDate: string | null, items: Item[]): Promise<void>;
+  write(feedUrl: string, publishDate: string | null, items: RawItem[]): Promise<void>;
   clear(feedUrl: string): Promise<void>;
 }
 
@@ -42,8 +61,8 @@ export interface FeedCacheOptions {
   idb?: IDBFactory | null;
   /** Payloads at or above this size (bytes, UTF-16 estimate) go to IndexedDB. Default 2 MB. */
   maxLocalBytes?: number;
-  /** Lifetime when the publish date is unknown. Default 10 minutes. */
-  ttl?: number;
+  /** Entries this old (ms) or older are stale, with or without a publish date. Default 10 minutes. */
+  maxAge?: number;
   now?: () => number;
 }
 
@@ -155,7 +174,7 @@ export function createFeedCache(options: FeedCacheOptions = {}): FeedCache {
   if (idbKv) stores.push(idbKv);
 
   const maxLocalBytes = options.maxLocalBytes ?? 2 * 1024 * 1024;
-  const ttl = options.ttl ?? 10 * 60 * 1000;
+  const maxAge = options.maxAge ?? DEFAULT_MAX_AGE;
   const now = options.now ?? Date.now;
 
   /** All keys of this feed across both stores, with the store that holds each. */
@@ -186,8 +205,9 @@ export function createFeedCache(options: FeedCacheOptions = {}): FeedCache {
       }
       if (!best) return null;
 
-      const fresh = best.exact && (publishDate !== null || now() - best.entry.savedAt < ttl);
-      return { entry: best.entry, fresh };
+      // A negative age means the clock moved back; treat the entry as stale so `maxAge` still holds.
+      const age = now() - best.entry.savedAt;
+      return { entry: best.entry, fresh: best.exact && age >= 0 && age < maxAge };
     },
 
     async write(feedUrl, publishDate, items) {
@@ -228,20 +248,26 @@ export interface LoadWithCacheOptions {
   signal?: AbortSignal;
 }
 
+export interface RevalidateResult {
+  items: RawItem[];
+  /** `false` when the fresh items equal the cached ones: no re-render needed. */
+  changed: boolean;
+}
+
 export interface LoadResult {
-  items: Item[];
+  items: RawItem[];
   from: 'network' | 'cache';
   /**
-   * Set when the items came from a stale cache entry. Fetches fresh data, stores it and returns it;
-   * the caller re-renders if the data changed (stale-while-revalidate).
+   * Set when the items came from a stale cache entry. Fetches fresh data and replaces the entry
+   * (also when nothing changed, which renews its age). The caller re-renders only if `changed`.
    */
-  revalidate: (() => Promise<Item[]>) | null;
+  revalidate: (() => Promise<RevalidateResult>) | null;
 }
 
 /** Cache-first loading with stale-while-revalidate (library-spec §3.3). */
 export async function loadWithCache(options: LoadWithCacheOptions): Promise<LoadResult> {
   const { source, cache, feedUrl, publishDate, signal } = options;
-  const fetchAndStore = async (): Promise<Item[]> => {
+  const fetchAndStore = async (): Promise<RawItem[]> => {
     const items = await source.load(signal);
     if (cache) await cache.write(feedUrl, publishDate, items);
     return items;
@@ -249,6 +275,15 @@ export async function loadWithCache(options: LoadWithCacheOptions): Promise<Load
 
   const hit = cache ? await cache.read(feedUrl, publishDate) : null;
   if (hit?.fresh) return { items: hit.entry.items, from: 'cache', revalidate: null };
-  if (hit) return { items: hit.entry.items, from: 'cache', revalidate: fetchAndStore };
+  if (hit) {
+    const cached = hit.entry.items;
+    // Snapshot now: the caller owns `cached` and could mutate it before revalidation finishes.
+    const before = JSON.stringify(cached);
+    const revalidate = async (): Promise<RevalidateResult> => {
+      const items = await fetchAndStore();
+      return { items, changed: JSON.stringify(items) !== before };
+    };
+    return { items: cached, from: 'cache', revalidate };
+  }
   return { items: await fetchAndStore(), from: 'network', revalidate: null };
 }

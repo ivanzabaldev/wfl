@@ -37,10 +37,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:staging": "playwright test --config playwright.staging.config.ts",
     "size": "node scripts/check-size.mjs",
     "check:english": "node scripts/check-english.mjs",
-    "ci": "npm run check:english && npm run lint && npm run format:check && npm run typecheck && npm run test && npm run build && npm run size && npm run test:e2e",
-    "prepare": "node scripts/install-hooks.mjs"
+    "ci": "npm run check:english && npm run lint && npm run format:check && npm run typecheck && npm run test && npm run perf && npm run build && npm run size && npm run test:e2e",
+    "prepare": "node scripts/install-hooks.mjs",
+    "perf": "vitest run --config vitest.perf.config.ts --reporter=verbose"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

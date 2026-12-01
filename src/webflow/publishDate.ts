@@ -5,7 +5,9 @@ const WEBFLOW_DATE = /^\w{3} \w{3} \d{1,2} \d{4} \d{2}:\d{2}:\d{2} GMT[+-]\d{4}/
 /**
  * Reads Webflow's `<!-- Last Published: ... -->` comment from the top of the document.
  * Returns an ISO string for Webflow's date format, the raw text otherwise, or `null` when missing.
- * The whole site is published at once, so the current page's date also identifies the feed build.
+ * This is only a hint that the feed may have changed: single CMS items can be published without a
+ * full site publish, and this comment is not guaranteed to change then. The cache therefore also
+ * limits entries by age (`maxAge` in `data/cache.ts`).
  */
 export function readPublishDate(doc: Document = document): string | null {
   const nodes = [

@@ -1,0 +1,74 @@
+<!--
+  Listing page with a feed. The classes are only examples: the script does not need them.
+  See docs/setup-guide.md for the steps and docs/attributes.md for every attribute.
+-->
+<form wfl-filters="products" wfl-active-class="is-active">
+  <input type="search" placeholder="Search" wfl-search="name,category" />
+
+  <!-- Single-choice pills. Any element works. -->
+  <div wfl-filter="category" wfl-single="true">
+    <a href="#" wfl-value="*">All</a>
+    <a href="#" wfl-value="shoes">Shoes (<span wfl-facet-count="true">0</span>)</a>
+    <a href="#" wfl-value="bags">Bags (<span wfl-facet-count="true">0</span>)</a>
+  </div>
+
+  <!-- Checkboxes created from the values in the data. -->
+  <div wfl-options="tag-names">
+    <label><input type="checkbox" /> <span wfl-option-label="true">Example</span></label>
+  </div>
+
+  <div wfl-range="price" wfl-range-auto="true">
+    <input type="number" aria-label="Lowest price" wfl-range-min="true" />
+    <input type="number" aria-label="Highest price" wfl-range-max="true" />
+  </div>
+
+  <button type="button" wfl-clear="true" wfl-visible="filtered">Clear all</button>
+</form>
+
+<select aria-label="Sort by" wfl-sort-control="true">
+  <option value="">Featured</option>
+  <option value="price:asc">Price: low to high</option>
+  <option value="date:desc">Newest</option>
+</select>
+
+<p>Showing <span wfl-count="to">12</span> of <span wfl-count="results">37</span></p>
+
+<div wfl-active-tags="true">
+  <div wfl-tag-template="true">
+    <span wfl-tag-label="true">Tag</span>
+    <a href="#" wfl-tag-remove="true">×</a>
+  </div>
+</div>
+
+<div
+  class="w-dyn-list"
+  wfl-list="products"
+  wfl-feed="/feeds/products"
+  wfl-mode="more"
+  wfl-page-size="12"
+  wfl-types="price:number,date:date,new:boolean"
+>
+  <div role="list" class="product-grid w-dyn-items">
+    <div role="listitem" class="w-dyn-item" data-id="red-shoe">
+      <a href="/products/red-shoe" wfl-field-href="url">
+        <img
+          src="https://example.com/red-shoe.jpg"
+          alt="Red Shoe"
+          wfl-field-src="image"
+          wfl-field-attr="alt:name"
+        />
+        <h3 wfl-field="name">Red Shoe</h3>
+      </a>
+      <div wfl-field="price" wfl-format="currency:USD">$49.90</div>
+      <div wfl-show-if="new">New</div>
+      <div wfl-each="tag-names"><span>On sale</span></div>
+    </div>
+    <!-- ...the other cards from Webflow (12 in total)... -->
+  </div>
+</div>
+
+<!-- Hide these two in the Designer (display: none). -->
+<div wfl-empty="true" style="display: none">Nothing found. Try removing a filter.</div>
+<div wfl-error="true" style="display: none">Filters are not available right now.</div>
+
+<button type="button" wfl-more="true">Load more</button>

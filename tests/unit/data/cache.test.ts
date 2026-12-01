@@ -1,11 +1,17 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cacheKey, createFeedCache, loadWithCache } from '../../../src/data/cache';
-import type { DataSource, Item } from '../../../src/data/source';
+import {
+  cacheKey,
+  createFeedCache,
+  DEFAULT_MAX_AGE,
+  loadWithCache,
+  parseMaxAge,
+} from '../../../src/data/cache';
+import type { DataSource, RawItem } from '../../../src/data/source';
 import { FEED_URL } from '../helpers';
 
-const ITEMS: Item[] = [{ id: 'a', name: 'A' }, { id: 'b' }];
-const FRESH: Item[] = [{ id: 'c' }];
+const ITEMS: RawItem[] = [{ id: 'a', name: 'A' }, { id: 'b' }];
+const FRESH: RawItem[] = [{ id: 'c' }];
 const DATE_1 = '2026-11-01T00:00:00.000Z';
 const DATE_2 = '2026-11-28T09:30:00.000Z';
 
@@ -21,9 +27,27 @@ function cache(options: Parameters<typeof createFeedCache>[0] = {}) {
   return createFeedCache({ local: localStorage, idb: new IDBFactory(), now, ...options });
 }
 
-function source(items: Item[] = FRESH): DataSource & { load: ReturnType<typeof vi.fn> } {
+function source(items: RawItem[] = FRESH): DataSource & { load: ReturnType<typeof vi.fn> } {
   return { load: vi.fn(async () => items) };
 }
+
+describe('parseMaxAge', () => {
+  it.each([
+    ['5', 5 * 60 * 1000],
+    [' 0.5 ', 30 * 1000],
+    ['0', 0],
+  ])('converts %j minutes to milliseconds', (attr, expected) => {
+    expect(parseMaxAge(attr)).toBe(expected);
+  });
+
+  it.each([null, undefined, '', '  ', '-1', 'abc', 'Infinity'])(
+    'uses 10 minutes for %j',
+    (attr) => {
+      expect(parseMaxAge(attr)).toBe(DEFAULT_MAX_AGE);
+      expect(DEFAULT_MAX_AGE).toBe(600_000);
+    },
+  );
+});
 
 describe('createFeedCache', () => {
   it('misses on an empty cache', async () => {
@@ -63,13 +87,37 @@ describe('createFeedCache', () => {
     expect((await c.read(`${FEED_URL}-archive`, DATE_1))?.fresh).toBe(true);
   });
 
-  it('uses a 10-minute TTL without a publish date', async () => {
+  it.each([DATE_1, null])('expires after maxAge (publish date: %j)', async (date) => {
     const c = cache();
-    await c.write(FEED_URL, null, ITEMS);
-    clock += 9 * 60 * 1000;
-    expect((await c.read(FEED_URL, null))?.fresh).toBe(true);
-    clock += 2 * 60 * 1000;
-    expect((await c.read(FEED_URL, null))?.fresh).toBe(false);
+    await c.write(FEED_URL, date, ITEMS);
+    clock += DEFAULT_MAX_AGE - 1;
+    expect((await c.read(FEED_URL, date))?.fresh).toBe(true);
+    clock += 1;
+    expect(await c.read(FEED_URL, date)).toMatchObject({ fresh: false, entry: { items: ITEMS } });
+  });
+
+  it('respects a custom maxAge, and 0 is never fresh', async () => {
+    const c = cache({ maxAge: 1000 });
+    await c.write(FEED_URL, DATE_1, ITEMS);
+    expect((await cache({ maxAge: 0 }).read(FEED_URL, DATE_1))?.fresh).toBe(false);
+    clock += 999;
+    expect((await c.read(FEED_URL, DATE_1))?.fresh).toBe(true);
+    clock += 1;
+    expect((await c.read(FEED_URL, DATE_1))?.fresh).toBe(false);
+  });
+
+  it('is stale for a young entry from another publish date', async () => {
+    const c = cache();
+    await c.write(FEED_URL, DATE_1, ITEMS);
+    clock += 1;
+    expect((await c.read(FEED_URL, DATE_2))?.fresh).toBe(false);
+  });
+
+  it('treats an entry saved in the future as stale (clock moved back)', async () => {
+    const c = cache();
+    await c.write(FEED_URL, DATE_1, ITEMS);
+    clock -= 1;
+    expect((await c.read(FEED_URL, DATE_1))?.fresh).toBe(false);
   });
 
   it('stores large payloads in IndexedDB instead of localStorage', async () => {
@@ -173,9 +221,59 @@ describe('loadWithCache', () => {
     expect(result.from).toBe('cache');
     expect(s.load).not.toHaveBeenCalled();
 
-    expect(await result.revalidate?.()).toEqual(FRESH);
+    expect(await result.revalidate?.()).toEqual({ items: FRESH, changed: true });
     expect(await c.read(FEED_URL, DATE_2)).toMatchObject({ fresh: true, entry: { items: FRESH } });
     expect(localStorage.getItem(cacheKey(FEED_URL, DATE_1))).toBeNull();
+  });
+
+  it('revalidates an expired entry of the same publish date and renews its age', async () => {
+    const c = cache();
+    await c.write(FEED_URL, DATE_1, ITEMS);
+    clock += DEFAULT_MAX_AGE;
+    const s = source(structuredClone(ITEMS));
+    const result = await loadWithCache({
+      source: s,
+      cache: c,
+      feedUrl: FEED_URL,
+      publishDate: DATE_1,
+    });
+
+    expect(result.from).toBe('cache');
+    expect(s.load).not.toHaveBeenCalled();
+    expect(await result.revalidate?.()).toEqual({ items: ITEMS, changed: false });
+    expect(await c.read(FEED_URL, DATE_1)).toMatchObject({
+      fresh: true,
+      entry: { savedAt: clock },
+    });
+  });
+
+  it('reports a single edited item as changed, even if the caller mutated its copy', async () => {
+    const c = cache();
+    await c.write(FEED_URL, DATE_1, ITEMS);
+    clock += DEFAULT_MAX_AGE;
+    const edited: RawItem[] = [{ id: 'a', name: 'A2' }, { id: 'b' }];
+    const result = await loadWithCache({
+      source: source(edited),
+      cache: c,
+      feedUrl: FEED_URL,
+      publishDate: DATE_1,
+    });
+    Object.assign(result.items[0] as RawItem, { name: 'A2' });
+    expect(await result.revalidate?.()).toEqual({ items: edited, changed: true });
+  });
+
+  it('keeps the old entry when revalidation fails', async () => {
+    const c = cache();
+    await c.write(FEED_URL, DATE_1, ITEMS);
+    clock += DEFAULT_MAX_AGE;
+    const result = await loadWithCache({
+      source: { load: () => Promise.reject(new Error('offline')) },
+      cache: c,
+      feedUrl: FEED_URL,
+      publishDate: DATE_1,
+    });
+    await expect(result.revalidate?.()).rejects.toThrow('offline');
+    expect(await c.read(FEED_URL, DATE_1)).toMatchObject({ fresh: false, entry: { items: ITEMS } });
   });
 
   it('skips the cache when it is disabled', async () => {

@@ -1,0 +1,67 @@
+name: Release
+
+# Before running: set the version in package.json, add its section to CHANGELOG.md, merge to main.
+# `dist/` is committed only to the commit the tag points to, never to main
+# (docs/planning/hosting-and-release.md).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, the same as in package.json (for example 1.0.0)
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: github.ref == 'refs/heads/main'
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Check the version, changelog and tag
+        run: |
+          node scripts/release-notes.mjs "$VERSION" > "$RUNNER_TEMP/notes.md"
+          if git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then
+            echo "::error::Tag v$VERSION already exists. Released versions never change."
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: All checks and the build
+        run: npm run ci
+
+      - name: Commit dist and push only the tag
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --detach
+          git add -f dist
+          git commit --no-verify -m "chore: release v$VERSION"
+          git tag "v$VERSION"
+          git push origin "refs/tags/v$VERSION"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v$VERSION" --verify-tag --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+
+      - name: Check that jsDelivr serves the file
+        run: |
+          curl --fail --silent --show-error --output /dev/null \
+            --retry 5 --retry-delay 10 --retry-all-errors \
+            "https://cdn.jsdelivr.net/gh/${GITHUB_REPOSITORY}@$VERSION/dist/wfl.min.js"

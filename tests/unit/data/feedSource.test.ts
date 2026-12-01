@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createFeedSource, resolveFeedUrl } from '../../../src/data/feedSource';
+import { toItems } from '../../../src/data/parse';
 import { FEED_URL, feedPages, mockFetch, withoutPageCount } from '../helpers';
 
 const ALL_IDS = ['red-shoe', 'blue-bag', 'green-hat', 'cafe-mug', 'gold-ring'];
@@ -14,17 +15,29 @@ describe('resolveFeedUrl', () => {
 describe('createFeedSource', () => {
   it('loads all pages in parallel when the page count is known', async () => {
     const m = mockFetch(feedPages());
-    const items = await createFeedSource({
-      url: FEED_URL,
-      types,
-      fetch: { fetch: m.fetch },
-    }).load();
+    const items = toItems(
+      await createFeedSource({ url: FEED_URL, fetch: { fetch: m.fetch } }).load(),
+      { types },
+    );
 
     expect(items.map((i) => i.id)).toEqual(ALL_IDS);
     expect(m.calls).toEqual([FEED_URL, `${FEED_URL}?a1b2c3_page=2`, `${FEED_URL}?a1b2c3_page=3`]);
     expect(m.maxInFlight()).toBe(2);
     expect(items[3]).toMatchObject({ name: 'Café Mug', price: 9.5, tags: ['gift'] });
     expect(items[4]).not.toHaveProperty('date'); // "not a date" is omitted
+  });
+
+  it('returns raw values, so each list can apply its own key, types and warnings', async () => {
+    const m = mockFetch(feedPages());
+    const raw = await createFeedSource({ url: FEED_URL, fetch: { fetch: m.fetch } }).load();
+    expect(raw[1]).toMatchObject({ id: 'blue-bag', price: '1200', colors: ['blue', 'navy'] });
+
+    const onWarning = vi.fn();
+    expect(toItems(raw, { types, onWarning })[1]).toMatchObject({ price: 1200, tags: ['new'] });
+    expect(onWarning.mock.calls).toEqual([
+      [{ itemId: 'gold-ring', field: 'date', type: 'date', value: 'not a date' }],
+    ]);
+    expect(toItems(raw, { key: 'name' })[0]?.id).toBe('Red Shoe');
   });
 
   it('respects the concurrency limit', async () => {
@@ -77,7 +90,9 @@ describe('createFeedSource', () => {
       [`${FEED_URL}?q_page=2`]:
         '<div wfl-item data-id="a" data-v="2"></div><div wfl-item data-id="b"></div>',
     });
-    const items = await createFeedSource({ url: FEED_URL, fetch: { fetch: m.fetch } }).load();
+    const items = toItems(
+      await createFeedSource({ url: FEED_URL, fetch: { fetch: m.fetch } }).load(),
+    );
     expect(items).toEqual([{ id: 'a', v: '1' }, { id: 'b' }]);
   });
 

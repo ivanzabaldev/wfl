@@ -63,7 +63,12 @@ async function attempt(
   signal?.addEventListener('abort', onAbort, { once: true });
 
   try {
-    const res = await fetchImpl(url, { signal: controller.signal, credentials: 'same-origin' });
+    const res = await fetchImpl(url, {
+      signal: controller.signal,
+      credentials: 'same-origin',
+      // Revalidate with the server: an old copy in the HTTP cache would defeat `maxAge`.
+      cache: 'no-cache',
+    });
     if (!res.ok) {
       throw new FeedError('http', url, `HTTP ${res.status} for ${url}`, res.status);
     }

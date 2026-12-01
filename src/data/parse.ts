@@ -1,20 +1,31 @@
-import type { FieldType, Item, TypeHints } from './source';
+import { camelCase, type FieldType, type Item, type RawItem, type TypeHints } from './source';
+
+/** A non-empty `number` or `date` value that could not be parsed; the field is omitted. */
+export interface ParseWarning {
+  itemId: string;
+  field: string;
+  type: FieldType;
+  /** The raw attribute value. */
+  value: string;
+}
 
 export interface ParseOptions {
   /** Field used as the item key (`wfl-key`). Default `id`. */
   key?: string;
   /** Type hints from `wfl-types`. Fields without a hint stay strings. */
   types?: TypeHints;
+  /** Called for each value that fails to parse. Debug mode will log these (milestone 8). */
+  onWarning?: (warning: ParseWarning) => void;
 }
 
 const TRUE_VALUES = new Set(['true', '1', 'yes', 'on']);
 
 /** `data-main-image` → `mainImage` (same rule as `HTMLElement.dataset`). */
 export function toFieldName(attrName: string): string {
-  return attrName.slice(5).replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+  return camelCase(attrName.slice(5));
 }
 
-function splitList(raw: string): string[] {
+export function splitList(raw: string): string[] {
   return raw
     .split(',')
     .map((s) => s.trim())
@@ -27,7 +38,8 @@ export function coerce(raw: string, type: FieldType = 'text'): unknown {
   switch (type) {
     case 'number': {
       if (!value) return undefined;
-      const n = Number(value.replace(/[\s,]/g, ''));
+      // Strict on purpose: stripping commas would silently turn "49,90" into 4990.
+      const n = Number(value);
       return Number.isFinite(n) ? n : undefined;
     }
     case 'date': {
@@ -44,54 +56,71 @@ export function coerce(raw: string, type: FieldType = 'text'): unknown {
   }
 }
 
-/** Reads one `[wfl-item]` element. Returns `null` when the key field is missing or empty. */
-export function parseItem(el: Element, options: ParseOptions = {}): Item | null {
-  const key = options.key ?? 'id';
-  const types = options.types ?? {};
-  const raw: Record<string, string> = {};
-
+/**
+ * Reads the `data-*` attributes of `el` as raw strings, and `wfl-ref` spans under `refRoot`
+ * (multi-reference values from nested lists) as arrays.
+ */
+export function readRawItem(el: Element, refRoot: Element = el): RawItem {
+  const raw: RawItem = {};
   for (const attr of Array.from(el.attributes)) {
     if (attr.name.startsWith('data-') && attr.name.length > 5) {
       raw[toFieldName(attr.name)] = attr.value;
     }
   }
 
-  const id = raw[key]?.trim();
+  // <span wfl-ref="tags" data-value="sale"></span>
+  for (const ref of Array.from(refRoot.querySelectorAll('[wfl-ref]'))) {
+    const field = camelCase(ref.getAttribute('wfl-ref') ?? '');
+    const value = (ref.getAttribute('data-value') ?? ref.textContent ?? '').trim();
+    if (!field || !value) continue;
+    const current = raw[field];
+    const list = Array.isArray(current)
+      ? (current as string[])
+      : typeof current === 'string'
+        ? splitList(current)
+        : [];
+    if (!list.includes(value)) list.push(value);
+    raw[field] = list;
+  }
+  return raw;
+}
+
+/** Applies the key field and type hints. Returns `null` when the key is missing or empty. */
+export function toItem(raw: RawItem, options: ParseOptions = {}): Item | null {
+  const key = options.key ?? 'id';
+  const types = options.types ?? {};
+  const rawKey = raw[key];
+  const id = typeof rawKey === 'string' || typeof rawKey === 'number' ? String(rawKey).trim() : '';
   if (!id) return null;
 
   const item: Item = { id };
   for (const [field, value] of Object.entries(raw)) {
     if (field === 'id') continue;
-    const coerced = coerce(value, types[field]);
+    if (typeof value !== 'string') {
+      item[field] = Array.isArray(value) ? [...(value as unknown[])] : value;
+      continue;
+    }
+    const type = types[field];
+    const coerced = coerce(value, type);
     if (coerced !== undefined) item[field] = coerced;
+    else if (type && value.trim()) options.onWarning?.({ itemId: id, field, type, value });
   }
-
-  // Multi-reference values from nested lists: <span wfl-ref="tags" data-value="sale"></span>
-  for (const ref of Array.from(el.querySelectorAll('[wfl-ref]'))) {
-    const field = ref.getAttribute('wfl-ref')?.trim();
-    const value = (ref.getAttribute('data-value') ?? ref.textContent ?? '').trim();
-    if (!field || !value) continue;
-    const current = item[field];
-    const list = Array.isArray(current)
-      ? (current as string[])
-      : typeof current === 'string' && current
-        ? splitList(current)
-        : [];
-    if (!list.includes(value)) list.push(value);
-    item[field] = list;
-  }
-
   return item;
 }
 
-/** Parses every `[wfl-item]` under `root`, in document order. Items without a key are skipped. */
-export function parseItems(root: ParentNode, options: ParseOptions = {}): Item[] {
+/** Converts raw items, skipping those without a key and duplicate ids. Keeps order. */
+export function toItems(raws: readonly RawItem[], options: ParseOptions = {}): Item[] {
   const items: Item[] = [];
-  for (const el of Array.from(root.querySelectorAll('[wfl-item]'))) {
-    const item = parseItem(el, options);
+  for (const raw of raws) {
+    const item = toItem(raw, options);
     if (item) items.push(item);
   }
-  return items;
+  return dedupeById(items);
+}
+
+/** Reads every `[wfl-item]` under `root`, in document order. */
+export function readRawItems(root: ParentNode): RawItem[] {
+  return Array.from(root.querySelectorAll('[wfl-item]')).map((el) => readRawItem(el));
 }
 
 /** Keeps the first occurrence of each id, preserving order. */

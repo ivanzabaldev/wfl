@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- Last Published: Sat Nov 28 2026 09:30:00 GMT+0000 (Coordinated Universal Time) -->
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8" />
+    <title>Grid + feed + load more</title>
+    <link rel="canonical" href="https://example.com/shop" />
+    <style>
+      .hidden,
+      .w-dyn-bind-empty,
+      .w-condition-invisible {
+        display: none !important;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+      }
+      .notice {
+        display: none;
+      }
+      .is-active {
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <form id="filters" wfl-filters="products" wfl-active-class="is-active" action="/nope">
+      <input type="search" aria-label="Search" wfl-search="name,category" />
+      <!-- The attribute sits on Webflow's label, and the value comes from the label text. -->
+      <label class="w-checkbox" wfl-filter="category">
+        <div class="w-checkbox-input w-checkbox-input--inputType-custom"></div>
+        <input type="checkbox" style="opacity: 0; position: absolute; z-index: -1" />
+        <span class="w-form-label">Shoes</span> (<span wfl-facet-count>0</span>)
+      </label>
+      <label class="w-checkbox" wfl-filter="category">
+        <div class="w-checkbox-input w-checkbox-input--inputType-custom"></div>
+        <input type="checkbox" style="opacity: 0; position: absolute; z-index: -1" />
+        <span class="w-form-label">Bags</span> (<span wfl-facet-count>0</span>)
+      </label>
+      <select aria-label="Color" wfl-options="colors">
+        <option value="">Any color</option>
+      </select>
+      <button type="button" wfl-clear>Clear</button>
+    </form>
+
+    <!-- Outside every wrapper: belongs to the only list on the page. -->
+    <p><span wfl-count="to">-</span> of <span wfl-count="results">-</span></p>
+    <div wfl-active-tags>
+      <span wfl-tag-template><span wfl-tag-label>Tag</span> <button wfl-tag-remove>x</button></span>
+    </div>
+    <select aria-label="Sort" wfl-sort-control>
+      <option value="">Featured</option>
+      <option value="price:asc">Cheapest</option>
+      <option value="price:desc">Priciest</option>
+    </select>
+
+    <div
+      class="w-dyn-list"
+      wfl-list="products"
+      wfl-feed="/feeds/products"
+      wfl-mode="more"
+      wfl-page-size="2"
+      wfl-types="price:number,date:date,tags:list"
+    >
+      <div role="list" class="grid w-dyn-items">
+        <div role="listitem" class="w-dyn-item" data-id="red-shoe">
+          <a href="/products/red-shoe" wfl-field-href="/products/{slug}">
+            <img
+              alt=""
+              src="data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA="
+              srcset="old.jpg 500w"
+              wfl-field-src="image"
+              wfl-field-attr="alt:name"
+            />
+            <h2 wfl-field="name">Red Shoe</h2>
+          </a>
+          <div class="price" wfl-field="price" wfl-format="currency:USD">$49.90</div>
+          <time wfl-field="date" wfl-format="date:MMM YYYY" wfl-field-attr="datetime:date"
+            >Jan 2026</time
+          >
+          <div class="w-dyn-list" wfl-each="colors">
+            <div class="w-dyn-items">
+              <div class="w-dyn-item"><em>red</em></div>
+            </div>
+          </div>
+          <b class="w-condition-invisible" wfl-show-if="tags=gift">Gift idea</b>
+        </div>
+        <div role="listitem" class="w-dyn-item" data-id="blue-bag">
+          <a href="/products/blue-bag"><h2>Blue Bag</h2></a>
+        </div>
+      </div>
+      <div class="w-pagination-wrapper native">
+        <a href="?abc_page=2" class="w-pagination-next">Next</a>
+      </div>
+    </div>
+
+    <p class="notice" wfl-empty wfl-display="flex">Nothing found</p>
+    <p wfl-loading>Loading</p>
+    <p class="notice" wfl-error>Could not load</p>
+    <button wfl-more>Load more</button>
+
+    <script>
+      // What webflow.js does: toggle the visual class and send forms.
+      document.addEventListener('change', (event) => {
+        if (event.target.type !== 'checkbox') return;
+        event.target.parentElement
+          .querySelector('.w-checkbox-input')
+          .classList.toggle('w--redirected-checked');
+      });
+      window.formsSent = 0;
+      document.addEventListener('submit', (event) => {
+        event.preventDefault();
+        window.formsSent++;
+      });
+      window.ix2Inits = 0;
+      const ix2 = { init: () => window.ix2Inits++ };
+      window.Webflow = { require: (name) => (name === 'ix2' ? ix2 : undefined) };
+    </script>
+    <script src="/dist/wfl.min.js" defer></script>
+  </body>
+</html>

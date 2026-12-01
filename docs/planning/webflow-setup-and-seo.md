@@ -8,6 +8,7 @@ Input for `docs/setup-guide.md` (designer-facing, step by step). The guide must 
 2. **Create a feed page once per collection** (e.g. `/feeds/products`):
    - exactly one Collection List; 100 items per page; pagination on; "Show page count" on;
    - each item is an empty `div` with `wfl-item` and custom attributes bound to CMS fields (`data-id`, `data-name`, `data-category`, `data-price`, `data-image`, `data-url`, …);
+   - Field formats: bind dates with an ISO-like format (`YYYY-MM-DD` if available); bind numbers raw (no thousands separators, no currency); switch fields work as `boolean` via `wfl-types`.
    - SEO settings from section 2 below.
 3. **Prepare the real listing page:** a normal Collection List with designed cards.
    - On the list wrapper: `wfl-list="products"`, `wfl-feed="/feeds/products"`, `wfl-mode="more"`, `wfl-page-size="12"`.

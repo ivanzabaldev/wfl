@@ -98,7 +98,8 @@ Source of truth for what to build. Written on the planning side; see `CLAUDE.md`
 
 - **Item key (approved):** bind `data-id` to the item **slug** everywhere (feed items and the real page's Collection Items). Slugs are stable and always bindable in Webflow custom attributes.
 - Field names are free-form: every `data-*` attribute becomes a property on the item (`data-price` → `item.price`).
-- Optional type hints on the list wrapper: `wfl-types="price:number,date:date,tags:list"`.
+- Optional type hints on the list wrapper: `wfl-types="price:number,date:date,tags:list,featured:boolean"`. Supported types: `text` (default), `number`, `date`, `list`, `boolean` (approved; `true`/`1`/`yes`/`on` → true).
+- **Field formats in the feed (approved):** dates bound with an ISO-like format (`YYYY-MM-DD`, or the closest Webflow date format that `Date.parse` reads reliably in Safari too); numbers raw, without thousands separators or currency symbols. The parser may warn in debug mode when a `date` or `number` field fails to parse.
 
 ### 3.2 Loader algorithm (`feedSource.ts`)
 1. `fetch(feedUrl)` → text → `DOMParser` → `Document`.
@@ -119,13 +120,17 @@ export interface DataSource { load(signal?: AbortSignal): Promise<Item[]> }
 ### 3.3 Cache (`cache.ts`)
 - Key: `wfl:v1:<feedUrl>:<publishDate>`.
 - `publishDate` comes from the `<!-- Last Published: ... -->` comment in the **current page's** HTML (`document.documentElement` previous siblings / `document.childNodes`). If missing, fall back to a 10-minute TTL.
-- Strategy: **stale-while-revalidate.** If a cached entry for the current publish date exists → use it immediately and do not refetch. If only an older publish date exists → render from it, fetch fresh data in the background, swap it in, delete old keys.
+- Strategy: **stale-while-revalidate.**
+  - **Fresh** = same publish date **and** the entry is younger than `maxAge` (default 10 minutes, configurable with `wfl-cache-max-age="<minutes>"`) → use it, no fetch.
+  - **Stale** = same publish date but older than `maxAge`, or an older publish date → render from it immediately, fetch fresh data in the background, re-render only if the items changed, replace the entry, delete old keys.
+  - **Miss** → fetch, render, store.
+  - Reason (approved): single CMS items can be published from the CMS panel without a full site publish, and it is not guaranteed that the listing page's `Last Published` comment changes. The age limit bounds staleness to `maxAge`. Do not rely on "the whole site is published at once"; update that comment in `publishDate.ts`.
 - Storage: `localStorage` when the payload is < 2 MB, otherwise IndexedDB. Wrap all storage access in try/catch (Safari private mode, quota).
 - `wfl-cache="false"` on the list disables caching (useful for debugging).
 
 ### 3.4 Multi-reference fields
 - Preferred: a nested Collection List inside the feed item that outputs `<span wfl-ref="tags" data-value="{{slug}}"></span>`. The parser collects them into an array.
-- Nested lists have size limits in Webflow. If a relation can exceed that, use a **second feed** (e.g. `/feeds/product-tags`) and join by id in JS. Support `wfl-join="tags:/feeds/product-tags:productId"`.
+- Nested lists have size limits in Webflow. If a relation can exceed that, use a **second feed** (e.g. `/feeds/product-tags`) and join by id in JS. `wfl-join` is **deferred** (not needed at ~100 items). When it is built, use the proposal from `PROGRESS.md`: join items carry `data-<foreignKey>` and `data-value`; the parent field collects `value`, falling back to the join item's `id`.
 
 ### 3.5 Future adapter
 `jsonSource.ts` fetches `GET /app/api/items` (Webflow Cloud) returning `Item[]`. Selected with `wfl-source="json:/app/api/items"`. Only the data layer changes.

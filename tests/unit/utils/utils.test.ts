@@ -86,7 +86,7 @@ describe('readConfig', () => {
   it('has safe defaults', () => {
     expect(read('<div wfl-list></div>')).toMatchObject({
       name: '',
-      feed: null,
+      feeds: [],
       key: 'id',
       mode: 'all',
       pageSize: null,
@@ -102,7 +102,7 @@ describe('readConfig', () => {
       read(`<div wfl-list="p" wfl-feed="/f" wfl-mode="MORE" wfl-page-size="6" wfl-sort="price"
         wfl-cache-max-age="5" wfl-cache="false" wfl-url="false" wfl-reinit="none"></div>`),
     ).toMatchObject({
-      feed: '/f',
+      feeds: ['/f'],
       mode: 'more',
       pageSize: 6,
       sort: 'price:asc',

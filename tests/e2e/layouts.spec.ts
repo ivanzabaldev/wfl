@@ -78,3 +78,35 @@ test('two lists share one feed: external template, static tile, infinite scroll'
   await expect(page).toHaveURL(/\?column\.page=5$/);
   expect(problems).toEqual([]);
 });
+
+test('two feeds and two Collection Lists merge into one list', async ({ page }) => {
+  const problems = collectProblems(page);
+  await serveFeed(page);
+  const guide = (id: string, name: string) =>
+    `<div wfl-item data-id="${id}" data-kind="guide" data-name="${name}"></div>`;
+  await page.route('**/feeds/guides*', (route) =>
+    route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: guide('red-shoe', 'How to pick a red shoe') + guide('care', 'Bag care'),
+    }),
+  );
+  await page.goto('/tests/fixtures/combined.html');
+  const cards = page.locator('[wfl-list] .w-dyn-items').first().locator('.w-dyn-item');
+  await expect(cards).toHaveCount(7);
+  await expect(page.locator('[wfl-count="total"]')).toHaveText('7');
+  // Guides keep their own design; the colliding slug gets a suffix.
+  await expect(page.locator('article.guide')).toHaveCount(2);
+  await expect(page.locator('article[data-id="red-shoe~2"] h4')).toHaveText(
+    'How to pick a red shoe',
+  );
+  await expect(page.locator('.w-pagination-wrapper').first()).toBeHidden();
+
+  await page.getByLabel('Guides').check();
+  await expect(cards).toHaveText(['Bag care', 'How to pick a red shoe']);
+  await page.getByPlaceholder('Search').fill('red');
+  await expect(cards).toHaveText(['How to pick a red shoe']);
+  await page.getByLabel('All').check();
+  await expect(cards).toHaveText(['How to pick a red shoe', 'Red Shoe']);
+  await expect(page).toHaveURL(/q=red/);
+  expect(problems).toEqual([]);
+});

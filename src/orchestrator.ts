@@ -2,6 +2,7 @@
 import type { ListConfig } from './config';
 import { createFeedCache, loadWithCache } from './data/cache';
 import type { FeedStore } from './data/feedStore';
+import { combine } from './data/combine';
 import { toItems } from './data/parse';
 import { camelCase, type Item, type RawItem, type TypeHints } from './data/source';
 import { createEngine } from './engine';
@@ -31,7 +32,7 @@ import {
 } from './ui/states';
 import { parseCondition } from './utils/condition';
 import { createLogger } from './utils/debug';
-import { attr, setVisible } from './utils/dom';
+import { attr, findAll, setVisible } from './utils/dom';
 import { formatValue } from './utils/format';
 import { readPublishDate } from './webflow/publishDate';
 import { scheduleReinit } from './webflow/reinit';
@@ -122,7 +123,7 @@ export function createInstance(options: InstanceOptions): {
     name,
     key: config.key,
     locale,
-    hasFeed: !!config.feed,
+    feeds: config.feeds.length,
   });
   const scope = createScope(name, solo, (el) => renderer.isInCard(el));
   const pageSize = config.pageSize ?? (renderer.initialCount || 12);
@@ -416,19 +417,25 @@ export function createInstance(options: InstanceOptions): {
     log.time('index', start);
   }
 
-  function setRawItems(raw: readonly RawItem[]): void {
+  /** One array of raw items per source (feed or Collection List), merged in order. */
+  function setRawItems(raws: readonly (readonly RawItem[])[]): void {
     version++;
     const start = performance.now();
     types = { ...config.types, ...controls.types };
-    items = toItems(raw, {
-      key: config.key,
-      types,
-      onWarning: ({ itemId, field, type, value }) =>
-        log.hint(`item "${itemId}": "${value}" is not a valid ${type} (field "${field}")`),
-    }).filter(where);
+    const combined = combine(
+      raws.map((raw) =>
+        toItems(raw, {
+          key: config.key,
+          types,
+          onWarning: ({ itemId, field, type, value }) =>
+            log.hint(`item "${itemId}": "${value}" is not a valid ${type} (field "${field}")`),
+        }),
+      ),
+    );
+    items = combined.items.filter(where);
     log.time(`prepare ${items.length} items`, start);
 
-    renderer.setItems(items, types);
+    renderer.setItems(items, types, combined);
     buildEngine();
     if (engine) {
       if (optionLists.sync(engine.distinct)) controls.scan();
@@ -463,12 +470,16 @@ export function createInstance(options: InstanceOptions): {
       parseSort(config.sort).map((s) => s.field),
     );
     check('card', renderer.templateFields);
-    if (config.feed && renderer.unkeyed) {
+    if (config.feeds.length && renderer.unkeyed) {
       log.hint(
         `${renderer.unkeyed} card(s) have no data-id; they cannot be reused and will be rebuilt`,
       );
     }
-    if (!config.feed && element.querySelector('.w-pagination-next') && !renderedControls()) {
+    if (
+      !config.feeds.length &&
+      element.querySelector('.w-pagination-next') &&
+      !renderedControls()
+    ) {
       log.hint('without wfl-feed only the items of the first page are used');
     }
   }
@@ -477,18 +488,29 @@ export function createInstance(options: InstanceOptions): {
 
   /** Native pagination would leave the page, unless the designer reuses it as wfl controls. */
   function hideNativePagination(): void {
-    const root = renderer.container.closest('.w-dyn-list') ?? element;
+    const roots = new Set([
+      renderer.container.closest('.w-dyn-list') ?? element,
+      ...renderer.roots,
+    ]);
     const ours = '[wfl-more], [wfl-pagination], [wfl-page-prev], [wfl-page-next]';
-    for (const el of Array.from(root.querySelectorAll<HTMLElement>('.w-pagination-wrapper'))) {
-      if (renderer.isInCard(el) || el.matches(ours) || el.querySelector(ours)) continue;
-      setVisible(el, false);
+    for (const root of roots) {
+      for (const el of Array.from(root.querySelectorAll<HTMLElement>('.w-pagination-wrapper'))) {
+        if (renderer.isInCard(el) || el.matches(ours) || el.querySelector(ours)) continue;
+        setVisible(el, false);
+      }
+    }
+    // An empty collection shows its own "No items found"; the merged list has wfl-empty.
+    if (renderer.roots.length > 1) {
+      for (const el of findAll(element, '.w-dyn-empty')) {
+        if (!renderer.isInCard(el)) setVisible(el, false);
+      }
     }
   }
 
   /** Shows freshly loaded items. If that fails the first time, the page stays as it was. */
-  function present(raw: readonly RawItem[]): void {
+  function present(raws: readonly (readonly RawItem[])[]): void {
     try {
-      setRawItems(raw);
+      setRawItems(raws);
       failed = false;
       controls.setBusy(false);
       draw();
@@ -532,31 +554,37 @@ export function createInstance(options: InstanceOptions): {
   const startedAt = performance.now();
 
   async function load(): Promise<void> {
-    if (!config.feed) {
+    if (!config.feeds.length) {
       present(renderer.readPageItems());
       return;
     }
-    const { url, source } = feeds.source(config.feed);
     const start = performance.now();
-    const loaded = await loadWithCache({
-      source,
-      cache: config.cache ? createFeedCache({ maxAge: config.maxAge }) : null,
-      feedUrl: url,
-      publishDate: readPublishDate(),
-    });
+    const cache = config.cache ? createFeedCache({ maxAge: config.maxAge }) : null;
+    const publishDate = readPublishDate();
+    // Feeds load in parallel; if one fails, the native list stays as it is.
+    const loaded = await Promise.all(
+      config.feeds.map((feed) => {
+        const { url, source } = feeds.source(feed);
+        return loadWithCache({ source, cache, feedUrl: url, publishDate });
+      }),
+    );
     if (signal.aborted) return;
-    log.time(`load ${loaded.items.length} items from ${loaded.from}`, start);
+    const total = loaded.reduce((sum, l) => sum + l.items.length, 0);
+    log.time(`load ${total} items from ${loaded.map((l) => l.from).join(', ')}`, start);
     // `refresh()` may have finished first with newer data.
-    if (version === 0) present(loaded.items);
+    if (version === 0) present(loaded.map((l) => l.items));
 
-    if (!loaded.revalidate) return;
+    if (!loaded.some((l) => l.revalidate)) return;
     const before = version;
-    loaded.revalidate().then(
-      ({ items: fresh, changed }) => {
+    Promise.all(
+      loaded.map((l) => (l.revalidate ? l.revalidate() : { items: l.items, changed: false })),
+    ).then(
+      (results) => {
+        const changed = results.some((r) => r.changed);
         log.time(`revalidated, ${changed ? 'changed' : 'unchanged'}`, start);
         if (!changed || version !== before || signal.aborted) return;
         guard('could not apply the updated items', () => {
-          setRawItems(fresh);
+          setRawItems(results.map((r) => r.items));
           scheduleRender();
           emit('change');
         });
@@ -620,15 +648,22 @@ export function createInstance(options: InstanceOptions): {
     goTo: (page) => guard('goTo failed', () => goTo(page)),
 
     async refresh() {
-      if (!config.feed || signal.aborted) return;
+      if (!config.feeds.length || signal.aborted) return;
       try {
-        const { url, source } = feeds.source(config.feed);
-        const fresh = await source.load();
+        const fresh = await Promise.all(
+          config.feeds.map(async (feed) => {
+            const { url, source } = feeds.source(feed);
+            const raw = await source.load();
+            return { url, raw };
+          }),
+        );
         if (signal.aborted) return;
         if (config.cache) {
-          await createFeedCache().write(url, readPublishDate(), fresh);
+          const cache = createFeedCache();
+          const publishDate = readPublishDate();
+          await Promise.all(fresh.map(({ url, raw }) => cache.write(url, publishDate, raw)));
         }
-        present(fresh);
+        present(fresh.map((f) => f.raw));
         emit('change');
       } catch (error) {
         fail('could not refresh', error);
@@ -658,15 +693,16 @@ export function createInstance(options: InstanceOptions): {
   return {
     instance,
     async start() {
-      const { container } = renderer;
-      const visibility = container.style.visibility;
+      // The first Collection List, and the others merged into it.
+      const hidden = [...new Set([renderer.container, ...renderer.roots.slice(1)])];
+      const visibility = hidden.map((el) => el.style.visibility);
       try {
         controls.setBusy(true);
         controls.sync(store.get());
         syncStatus(activeTags().length);
         // A filtered link must not flash the unfiltered first page. Layout is kept.
-        if (config.feed && signature(store.get()) !== signature(defaults)) {
-          container.style.visibility = 'hidden';
+        if (config.feeds.length && signature(store.get()) !== signature(defaults)) {
+          for (const el of hidden) el.style.visibility = 'hidden';
         }
         await load();
       } catch (error) {
@@ -677,7 +713,7 @@ export function createInstance(options: InstanceOptions): {
         guard('could not show the error state', () => syncStatus(activeTags().length));
         for (const root of scope.all('[wfl-filters]')) root.removeAttribute('aria-busy');
       } finally {
-        container.style.visibility = visibility;
+        hidden.forEach((el, i) => (el.style.visibility = visibility[i] ?? ''));
       }
     },
   };

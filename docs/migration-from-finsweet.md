@@ -33,23 +33,24 @@ summary of those pages, so check them before relying on them. The map does not c
 
 ## List and loading
 
-| Finsweet                                    | `wfl`                                                            |
-| ------------------------------------------- | ---------------------------------------------------------------- |
-| `fs-list-element="list"`                    | `wfl-list="products"`                                            |
-| `fs-list-instance="products"` on a wrapper  | The name in `wfl-list`, plus `wfl-for="products"` on the wrapper |
-| `fs-list-load="more"`, `infinite`, `all`    | `wfl-mode`, same values                                          |
-| `fs-list-load="pagination"`                 | `wfl-mode="pages"`                                               |
-| `fs-list-itemsperpage`, `fs-list-loadcount` | `wfl-page-size`                                                  |
-| Webflow's Next button as "load more"        | `wfl-more` on it, or on any other button                         |
-| `fs-list-element="page-button"`             | `wfl-page-number` inside `wfl-page-numbers`                      |
-| `fs-list-element="page-dots"`               | `wfl-page-dots`                                                  |
-| `fs-list-pagesiblings`†                     | `wfl-page-siblings`                                              |
-| `fs-list-threshold`                         | `wfl-infinite-margin` (pixels; the meaning is different)         |
-| `fs-list-element="loader"`                  | `wfl-loading`                                                    |
-| `fs-list-element="scroll-anchor"`           | `wfl-scroll-anchor` (page changes only)                          |
-| `fs-list-showquery="true"`                  | On by default; `wfl-url="false"` turns it off                    |
-| `fs-list-cache="false"`                     | `wfl-cache="false"`                                              |
-| `fs-list-resetix="true"`                    | On by default; `wfl-reinit="none"` turns it off                  |
+| Finsweet                                    | `wfl`                                                                          |
+| ------------------------------------------- | ------------------------------------------------------------------------------ |
+| `fs-list-element="list"`                    | `wfl-list="products"`                                                          |
+| `fs-list-instance="products"` on a wrapper  | The name in `wfl-list`, plus `wfl-for="products"` on the wrapper               |
+| `fs-list-load="more"`, `infinite`, `all`    | `wfl-mode`, same values                                                        |
+| `fs-list-load="pagination"`                 | `wfl-mode="pages"`                                                             |
+| `fs-list-itemsperpage`, `fs-list-loadcount` | `wfl-page-size`                                                                |
+| Webflow's Next button as "load more"        | `wfl-more` on it, or on any other button                                       |
+| `fs-list-element="page-button"`             | `wfl-page-number` inside `wfl-page-numbers`                                    |
+| `fs-list-element="page-dots"`               | `wfl-page-dots`                                                                |
+| `fs-list-pagesiblings`†                     | `wfl-page-siblings`                                                            |
+| `fs-list-threshold`                         | `wfl-infinite-margin` (pixels; the meaning is different)                       |
+| `fs-list-element="loader"`                  | `wfl-loading`                                                                  |
+| `fs-list-element="scroll-anchor"`           | `wfl-scroll-anchor` (page changes only)                                        |
+| `fs-list-showquery="true"`                  | On by default; `wfl-url="false"` turns it off                                  |
+| `fs-list-cache="false"`                     | `wfl-cache="false"`                                                            |
+| `fs-list-resetix="true"`                    | On by default; `wfl-reinit="none"` turns it off                                |
+| Combining several lists into one            | Several feeds in `wfl-feed`, or several Collection Lists inside one `wfl-list` |
 
 ## Filters
 

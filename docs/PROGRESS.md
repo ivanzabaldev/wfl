@@ -17,7 +17,7 @@ Maintained by Claude Code. See `CLAUDE.md` → "How we sync".
 | 9   | Docs and examples                        | Done        |                                                                                                                                          |
 | 10  | E2E on staging, first production page    | **Blocked** | The release workflow and the staging smoke tests are written. Still to do: run them on a real site, release, and migrate the first page. |
 
-Bundle size: 19.59 KB min+gzip (budget 25 KB). Nothing has been tested on a real Webflow site yet.
+Bundle size: 20.34 KB min+gzip (budget 25 KB). Nothing has been tested on a real Webflow site yet.
 
 ### Milestone 1: what exists
 
@@ -200,6 +200,13 @@ Bundle size: 19.59 KB min+gzip (budget 25 KB). Nothing has been tested on a real
 - **`wfl-join` is deferred (approved by planning)**: not needed at ~100 items. When it is built,
   join items carry `data-<foreignKey>` (the parent id) and `data-value`; the parent field collects
   `value`, falling back to the join item's `id`. See `library-spec.md` §3.4.
+- **Several collections in one list (owner request, 2026-12-02):** `wfl-feed` takes a
+  comma-separated list of feeds, loaded in parallel and merged in order (`data/combine.ts`). One
+  Collection List per feed inside `wfl-list` gives each collection its own card template; all
+  cards are shown in the first list. Without a feed, several Collection Lists are merged the same
+  way. Ids only need to be unique per collection: repeats get `~2`, `~3`... If any feed fails, the
+  native lists stay as they are. This is not `wfl-join` (related data), which stays deferred, and
+  each feed page still has exactly one Collection List.
 - **Dev dependency `fake-indexeddb`** for IndexedDB tests (happy-dom has no IndexedDB).
 
 ## Deviations from the spec

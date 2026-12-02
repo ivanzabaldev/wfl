@@ -150,6 +150,20 @@ values in `data-*`.
 
 Do not use this for items on later pages: the script does not load them.
 
+## Several collections in one list
+
+1. Create a feed page for each collection (step 2). Give each feed item the same field names, plus
+   a fixed field that names the collection, for example `data-type="post"` and `data-type="case"`.
+2. List the feeds on the `wfl-list` element, separated by commas:
+   `wfl-feed="/feeds/posts, /feeds/cases"`.
+3. Inside the `wfl-list` element, add one Collection List per feed, in the same order, each showing
+   the first cards of its collection with `data-id` bound to the slug. The cards may look different.
+4. Filters, search, sorting and counts work across all collections. A filter on `type` picks a
+   collection.
+
+All cards end up in the first Collection List, so style its grid for every card design. Without
+feeds, several Collection Lists inside `wfl-list` are merged too, with up to 100 items each.
+
 ## Other layouts
 
 - **Table:** put `wfl-list` on the element around the rows. Use `wfl-sort-value="price"` on a column

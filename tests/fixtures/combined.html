@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Two collections merged into one list</title>
+    <style>
+      .guide {
+        border: 2px solid teal;
+      }
+    </style>
+  </head>
+  <body>
+    <div wfl-filters="all">
+      <label><input type="radio" name="kind" wfl-filter="kind" value="*" />All</label>
+      <label><input type="radio" name="kind" wfl-filter="kind" value="guide" />Guides</label>
+      <input wfl-search="name" placeholder="Search" />
+    </div>
+    <p><span wfl-count="results"></span> of <span wfl-count="total"></span></p>
+
+    <!-- One wfl-list, two Collection Lists, two feeds (in the same order). -->
+    <div wfl-list="all" wfl-feed="/feeds/products, /feeds/guides" wfl-sort="name">
+      <div class="w-dyn-list">
+        <div role="list" class="w-dyn-items">
+          <div role="listitem" class="w-dyn-item product" data-id="red-shoe" data-kind="product">
+            <h3 wfl-field="name">Red Shoe</h3>
+          </div>
+        </div>
+        <div class="w-pagination-wrapper">
+          <a class="w-pagination-next" href="?p1_page=2">Next</a>
+        </div>
+      </div>
+      <div class="w-dyn-list">
+        <div role="list" class="w-dyn-items">
+          <article role="listitem" class="w-dyn-item guide" data-id="red-shoe" data-kind="guide">
+            <h4 wfl-field="name">How to pick a red shoe</h4>
+          </article>
+        </div>
+        <div class="w-pagination-wrapper">
+          <a class="w-pagination-next" href="?p2_page=2">Next</a>
+        </div>
+      </div>
+    </div>
+    <script src="/dist/wfl.min.js" defer></script>
+  </body>
+</html>

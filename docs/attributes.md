@@ -43,7 +43,7 @@ All of these go on the element with `wfl-list`.
 | Attribute                      | Default           | Purpose                                                                                                                                                      | Finsweet               |
 | ------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
 | `wfl-list="products"`          | -                 | Declares a list. Put it on the Collection List wrapper, the Collection List, or any wrapper                                                                  | `fs-list-element=list` |
-| `wfl-feed="/feeds/products"`   | -                 | Feed page. Without it, the cards already on the page are the items (see below)                                                                               | -                      |
+| `wfl-feed="/feeds/products"`   | -                 | Feed page. Several, comma-separated, are merged into one list (see below). Without it, the cards already on the page are the items                           | -                      |
 | `wfl-key="id"`                 | `id`              | Field that identifies an item. The cards then need the same `data-*` attribute                                                                               | -                      |
 | `wfl-mode`                     | `all`             | `all`, `more` (load-more button), `infinite` (on scroll), `pages`                                                                                            | `fs-list-load`         |
 | `wfl-page-size="12"`           | cards on the page | Items per page or batch                                                                                                                                      | -                      |
@@ -61,6 +61,16 @@ All of these go on the element with `wfl-list`.
 **Without `wfl-feed`** the items are the cards on the page, so there is no feed to build and cards
 keep their original content. Fields come from each card's `data-*` attributes, and from the text of
 elements with `wfl-field`. Only the cards on the page count (Webflow shows up to 100 per list).
+
+**Several collections in one list:** `wfl-feed="/feeds/posts, /feeds/cases"`. Each feed loads all
+its pages, so there is no item limit; items keep the feed order, one feed after the other, until a
+sort applies. Put one Collection List per feed inside the `wfl-list` element, in the same order:
+each feed's cards are copied from its own list, so the designs can differ, and all cards are shown
+in the first list. A feed without a list of its own uses the next `wfl-template="<list name>"`
+element, or the first list's card. Without `wfl-feed`, several Collection Lists inside `wfl-list`
+are merged the same way. Ids must be unique only within a collection: when a slug is already used
+by an earlier collection, it gets a suffix (`intro~2`). Give every collection a field such as
+`data-type="post"` to filter, sort or style by collection.
 
 ### Structure (all optional)
 

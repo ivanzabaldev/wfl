@@ -8,8 +8,8 @@ export type Mode = 'all' | 'more' | 'infinite' | 'pages';
 
 export interface ListConfig {
   name: string;
-  /** Feed page URL. `null`: the items are the cards already on the page. */
-  feed: string | null;
+  /** Feed page URLs, merged in this order. Empty: the items are the cards already on the page. */
+  feeds: string[];
   key: string;
   mode: Mode;
   /** `null`: use the number of cards rendered by Webflow. */
@@ -52,7 +52,10 @@ export function readConfig(el: Element): ListConfig {
   const margin = Number(attr(el, 'wfl-infinite-margin') || 300);
   return {
     name: optionalName(el, 'wfl-list'),
-    feed: attr(el, 'wfl-feed') || null,
+    feeds: attr(el, 'wfl-feed')
+      .split(',')
+      .map((url) => url.trim())
+      .filter(Boolean),
     key: camelCase(attr(el, 'wfl-key')) || 'id',
     mode: MODES.includes(mode) ? (mode as Mode) : 'all',
     pageSize: positiveInt(attr(el, 'wfl-page-size')),

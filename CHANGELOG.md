@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Several collections in one list: `wfl-feed` accepts several feed URLs separated by commas, and
+  several Collection Lists inside one `wfl-list` are merged, each with its own card design. Ids that
+  repeat across collections get a suffix (`intro~2`).
+
 ## [0.1.0] - 2026-12-01
 
 First test version. Not yet tested on a real Webflow site.
